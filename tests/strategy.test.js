@@ -176,4 +176,175 @@ describe('EToroStrategy', () => {
     strategy.error = (err) => done(err);
     strategy.authenticate(req);
   });
+
+  it('errors when req.session is undefined during authorize', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const req = { query: {}, url: '/auth/etoro' };
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/session/i);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
+
+  it('errors when token response is missing id_token', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const state = 'state-no-idtoken';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .reply(200, {
+        access_token: 'at',
+        refresh_token: 'rt',
+        token_type: 'bearer',
+        expires_in: 600,
+      });
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/id_token/i);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
+
+  it('errors when token endpoint returns non-JSON response', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const state = 'state-bad-json';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .reply(200, 'this is not json', { 'Content-Type': 'text/plain' });
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/parse/i);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
+
+  it('errors on network failure during token exchange', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const state = 'state-net-error';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .replyWithError('ECONNRESET');
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/ECONNRESET/i);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
+
+  it('fails when session has no stored state on callback', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const req = {
+      query: { code: 'auth-code', state: 'some-state' },
+      session: {},
+    };
+
+    strategy.fail = (info) => {
+      expect(info.message).toMatch(/state/i);
+      done();
+    };
+
+    strategy.error = (err) => done(err);
+    strategy.authenticate(req);
+  });
+
+  it('errors when token endpoint returns HTTP 4xx', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const state = 'state-http-error';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .reply(401, { error: 'invalid_client' });
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toMatch(/401/);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
+
+  it('errors when id_token validation fails during callback', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const state = 'state-bad-token';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .reply(200, {
+        id_token: 'invalid.jwt.token',
+        access_token: 'at',
+        refresh_token: 'rt',
+        expires_in: 600,
+      });
+
+    strategy.error = (err) => {
+      expect(err).toBeInstanceOf(Error);
+      done();
+    };
+
+    strategy.authenticate(req);
+  });
 });

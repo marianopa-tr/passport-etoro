@@ -347,4 +347,164 @@ describe('EToroStrategy', () => {
 
     strategy.authenticate(req);
   });
+
+  // ── req.query undefined → falls back to {} ───────────────────────────────
+
+  it('handles req with no query property by redirecting to authorize', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const req = { session: {} }; // no query property at all
+
+    strategy.redirect = (url) => {
+      expect(url).toMatch(/etoro\.com\/sso/);
+      done();
+    };
+
+    strategy.error = (err) => done(err);
+    strategy.authenticate(req);
+  });
+
+  // ── Constructor validation branches ──────────────────────────────────────
+
+  it('throws when options is null', () => {
+    expect(() => new EToroStrategy(null, () => {}))
+      .toThrow(/clientID/i);
+  });
+
+  it('throws when clientSecret is missing', () => {
+    expect(() => new EToroStrategy(
+      { clientID: CLIENT_ID, callbackURL: CALLBACK_URL },
+      () => {}
+    )).toThrow(/clientSecret/i);
+  });
+
+  it('throws when callbackURL is missing', () => {
+    expect(() => new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET },
+      () => {}
+    )).toThrow(/callbackURL/i);
+  });
+
+  it('throws when verify is not a function', () => {
+    expect(() => new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      'not-a-function'
+    )).toThrow(/verify/i);
+  });
+
+  // ── error_description absent → falls back to 'unknown' ───────────────────
+
+  it('uses "unknown" when error_description is absent on callback error', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const req = {
+      query: { error: 'server_error' }, // no error_description
+      session: {},
+    };
+
+    strategy.fail = (info) => {
+      expect(info.message).toBe('server_error: unknown');
+      done();
+    };
+
+    strategy.error = (err) => done(err);
+    strategy.authenticate(req);
+  });
+
+  // ── _handleCallback with req.session undefined (|| {} fallback) ───────────
+
+  it('fails with state mismatch when req.session is undefined in callback', (done) => {
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      () => {}
+    );
+
+    const req = {
+      query: { code: 'auth-code', state: 'any-state' },
+      // req.session deliberately absent
+    };
+
+    strategy.fail = (info) => {
+      expect(info.message).toMatch(/state/i);
+      done();
+    };
+
+    strategy.error = (err) => done(err);
+    strategy.authenticate(req);
+  });
+
+  // ── verify callback error paths (lines 124-125) ───────────────────────────
+
+  it('calls strategy.error when verify passes an error', (done) => {
+    const verifyError = new Error('DB connection failed');
+    const verify = (_idToken, _at, _rt, _profile, cb) => cb(verifyError);
+
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      verify
+    );
+
+    const state = 'state-verify-err';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    createIdToken().then((idToken) => {
+      nock('https://www.etoro.com')
+        .post('/api/sso/v1/token')
+        .reply(200, { id_token: idToken, access_token: 'at', refresh_token: 'rt', expires_in: 600 });
+
+      nock('https://www.etoro.com')
+        .get('/.well-known/jwks.json')
+        .reply(200, { keys: [publicJwk] });
+
+      strategy.error = (err) => {
+        expect(err).toBe(verifyError);
+        done();
+      };
+
+      strategy.fail = (info) => done(new Error(`Expected error, got fail: ${JSON.stringify(info)}`));
+      strategy.authenticate(req);
+    });
+  });
+
+  it('calls strategy.fail when verify returns no user', (done) => {
+    const verify = (_idToken, _at, _rt, _profile, cb) => cb(null, false, { message: 'user not allowed' });
+
+    const strategy = new EToroStrategy(
+      { clientID: CLIENT_ID, clientSecret: CLIENT_SECRET, callbackURL: CALLBACK_URL },
+      verify
+    );
+
+    const state = 'state-no-user';
+    const req = {
+      query: { code: 'auth-code', state },
+      session: { 'etoro:state': state, 'etoro:code_verifier': 'test-verifier' },
+    };
+
+    createIdToken().then((idToken) => {
+      nock('https://www.etoro.com')
+        .post('/api/sso/v1/token')
+        .reply(200, { id_token: idToken, access_token: 'at', refresh_token: 'rt', expires_in: 600 });
+
+      nock('https://www.etoro.com')
+        .get('/.well-known/jwks.json')
+        .reply(200, { keys: [publicJwk] });
+
+      strategy.fail = (info) => {
+        expect(info.message).toBe('user not allowed');
+        done();
+      };
+
+      strategy.error = (err) => done(err);
+      strategy.authenticate(req);
+    });
+  });
 });

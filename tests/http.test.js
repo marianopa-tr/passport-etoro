@@ -66,4 +66,25 @@ describe('postForm()', () => {
   it('has a default timeout of 10 seconds', () => {
     expect(DEFAULT_TIMEOUT_MS).toBe(10_000);
   });
+
+  it('uses http transport for non-https URLs', async () => {
+    // Tests the http (non-https) branch in postForm
+    nock('http://localhost:9999')
+      .post('/token', 'grant_type=test')
+      .reply(200, { ok: true });
+
+    const result = await postForm('http://localhost:9999/token', 'grant_type=test');
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects on HTTP 4xx response with no error field', async () => {
+    // Tests the json.error || data fallback branch
+    nock('https://www.etoro.com')
+      .post('/api/sso/v1/token')
+      .reply(400, { description: 'bad request' }); // no 'error' field
+
+    await expect(
+      postForm('https://www.etoro.com/api/sso/v1/token', 'body=x')
+    ).rejects.toThrow(/400/);
+  });
 });

@@ -134,9 +134,10 @@ Avoid 401s by refreshing before the access token expires. With a 10-minute (600s
 
 ```js
 const REFRESH_MARGIN_MS = 60 * 1000; // 1 minute before expiry
+const ACCESS_TOKEN_LIFETIME_MS = 600 * 1000; // 10 minutes
 
 function scheduleRefresh(user) {
-  const refreshIn = (tokens.expires_in * 1000) - REFRESH_MARGIN_MS;
+  const refreshIn = ACCESS_TOKEN_LIFETIME_MS - REFRESH_MARGIN_MS;
 
   setTimeout(async () => {
     try {

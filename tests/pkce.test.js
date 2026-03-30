@@ -23,6 +23,24 @@ describe('PKCE helpers', () => {
   });
 
   describe('generateChallenge()', () => {
+    it('throws TypeError when verifier is undefined', () => {
+      expect(() => generateChallenge(undefined)).toThrow(TypeError);
+      expect(() => generateChallenge(undefined)).toThrow(/verifier/i);
+    });
+
+    it('throws TypeError when verifier is null', () => {
+      expect(() => generateChallenge(null)).toThrow(TypeError);
+    });
+
+    it('throws TypeError when verifier is empty string', () => {
+      expect(() => generateChallenge('')).toThrow(TypeError);
+      expect(() => generateChallenge('')).toThrow(/verifier/i);
+    });
+
+    it('throws TypeError when verifier is not a string', () => {
+      expect(() => generateChallenge(123)).toThrow(TypeError);
+    });
+
     it('returns a base64url string without padding', () => {
       const verifier = generateVerifier();
       const challenge = generateChallenge(verifier);

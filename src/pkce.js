@@ -18,6 +18,9 @@ function generateVerifier() {
  * @returns {string}
  */
 function generateChallenge(verifier) {
+  if (typeof verifier !== 'string' || verifier.length === 0) {
+    throw new TypeError('verifier must be a non-empty string');
+  }
   return createHash('sha256').update(verifier, 'ascii').digest('base64url');
 }
 

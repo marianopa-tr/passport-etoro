@@ -12,6 +12,25 @@ afterEach(() => {
 });
 
 describe('refreshAccessToken()', () => {
+  it('throws TypeError when clientID is missing', async () => {
+    await expect(refreshAccessToken(null, 'secret', 'token')).rejects.toThrow(TypeError);
+    await expect(refreshAccessToken(null, 'secret', 'token')).rejects.toThrow(/clientID/i);
+  });
+
+  it('throws TypeError when clientSecret is missing', async () => {
+    await expect(refreshAccessToken('id', null, 'token')).rejects.toThrow(TypeError);
+    await expect(refreshAccessToken('id', null, 'token')).rejects.toThrow(/clientSecret/i);
+  });
+
+  it('throws TypeError when refreshToken is missing', async () => {
+    await expect(refreshAccessToken('id', 'secret', null)).rejects.toThrow(TypeError);
+    await expect(refreshAccessToken('id', 'secret', null)).rejects.toThrow(/refreshToken/i);
+  });
+
+  it('throws TypeError when refreshToken is empty string', async () => {
+    await expect(refreshAccessToken('id', 'secret', '')).rejects.toThrow(TypeError);
+  });
+
   it('returns all three tokens from a successful refresh', async () => {
     const mockResponse = {
       id_token: 'new-id-token-jwt',

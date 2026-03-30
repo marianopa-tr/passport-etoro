@@ -7,7 +7,7 @@ deps:
 split: false
 depth: 1
 planned: true
-executed: false
+executed: true
 ---
 
 # Fix README code bug and add input validation to exported functions

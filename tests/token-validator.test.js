@@ -44,6 +44,21 @@ async function createToken(overrides = {}) {
 }
 
 describe('validateIdToken()', () => {
+  it('throws TypeError when idToken is not a string', async () => {
+    await expect(validateIdToken(null, CLIENT_ID)).rejects.toThrow(TypeError);
+    await expect(validateIdToken(null, CLIENT_ID)).rejects.toThrow(/idToken/i);
+  });
+
+  it('throws TypeError when idToken is empty string', async () => {
+    await expect(validateIdToken('', CLIENT_ID)).rejects.toThrow(TypeError);
+    await expect(validateIdToken('', CLIENT_ID)).rejects.toThrow(/idToken/i);
+  });
+
+  it('throws TypeError when clientID is missing', async () => {
+    await expect(validateIdToken('some.jwt.token', null)).rejects.toThrow(TypeError);
+    await expect(validateIdToken('some.jwt.token', null)).rejects.toThrow(/clientID/i);
+  });
+
   it('validates a well-formed token and returns the payload', async () => {
     mockJWKS();
     const token = await createToken();

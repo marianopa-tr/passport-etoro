@@ -31,6 +31,12 @@ function getJWKS() {
  * @returns {Promise<object>} Decoded JWT payload
  */
 async function validateIdToken(idToken, clientID) {
+  if (typeof idToken !== 'string' || idToken.length === 0) {
+    throw new TypeError('idToken must be a non-empty string');
+  }
+  if (!clientID) {
+    throw new TypeError('clientID is required');
+  }
   const jwks = getJWKS();
 
   const { payload } = await jwtVerify(idToken, jwks, {

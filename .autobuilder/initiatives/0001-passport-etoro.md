@@ -2,7 +2,7 @@
 id: passport-etoro
 title: "Build passport-etoro npm library"
 planned: true
-executed: false
+executed: true
 depends_on: []
 split: false
 depth: 0

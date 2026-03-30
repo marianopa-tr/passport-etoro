@@ -9,6 +9,11 @@
       "import": "./index.mjs"
     }
   },
+  "files": [
+    "src",
+    "index.js",
+    "index.mjs"
+  ],
   "scripts": {
     "test": "jest --coverage"
   },

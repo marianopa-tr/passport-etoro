@@ -1,8 +1,7 @@
 'use strict';
 
-const https = require('node:https');
-const http = require('node:http');
-const { URL, URLSearchParams } = require('node:url');
+const { URLSearchParams } = require('node:url');
+const { postForm } = require('./http');
 
 const TOKEN_URL = 'https://www.etoro.com/api/sso/v1/token';
 
@@ -32,43 +31,7 @@ function refreshAccessToken(clientID, clientSecret, refreshToken) {
     refresh_token: refreshToken,
   }).toString();
 
-  return new Promise((resolve, reject) => {
-    const parsed = new URL(TOKEN_URL);
-    const transport = parsed.protocol === 'https:' ? https : http;
-
-    const opts = {
-      method: 'POST',
-      hostname: parsed.hostname,
-      port: parsed.port,
-      path: parsed.pathname,
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Content-Length': Buffer.byteLength(body),
-      },
-    };
-
-    const request = transport.request(opts, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          if (res.statusCode >= 400) {
-            return reject(new Error(
-              `Token refresh failed (${res.statusCode}): ${json.error || data}`
-            ));
-          }
-          resolve(json);
-        } catch (e) {
-          reject(new Error(`Failed to parse refresh response: ${data}`));
-        }
-      });
-    });
-
-    request.on('error', reject);
-    request.write(body);
-    request.end();
-  });
+  return postForm(TOKEN_URL, body);
 }
 
 module.exports = { refreshAccessToken };

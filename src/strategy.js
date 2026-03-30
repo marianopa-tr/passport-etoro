@@ -1,12 +1,11 @@
 'use strict';
 
 const { randomBytes } = require('node:crypto');
-const https = require('node:https');
-const http = require('node:http');
-const { URL, URLSearchParams } = require('node:url');
+const { URLSearchParams } = require('node:url');
 const passport = require('passport');
 const { generateVerifier, generateChallenge } = require('./pkce');
 const { validateIdToken } = require('./token-validator');
+const { postForm } = require('./http');
 
 const AUTHORIZATION_URL = 'https://www.etoro.com/sso';
 const TOKEN_URL = 'https://www.etoro.com/api/sso/v1/token';
@@ -106,72 +105,29 @@ EToroStrategy.prototype._handleCallback = function _handleCallback(req) {
 
   const self = this;
 
-  postForm(TOKEN_URL, body.toString(), (err, data) => {
-    if (err) return self.error(err);
+  postForm(TOKEN_URL, body.toString())
+    .then((data) => {
+      const { id_token: rawIdToken, access_token: accessToken, refresh_token: refreshToken } = data;
 
-    const { id_token: rawIdToken, access_token: accessToken, refresh_token: refreshToken } = data;
-
-    if (!rawIdToken) {
-      return self.error(new Error('Token response missing id_token'));
-    }
-
-    validateIdToken(rawIdToken, self._clientID)
-      .then((payload) => {
-        const profile = {
-          id: payload.sub,
-          provider: 'etoro',
-        };
-
-        self._verify(rawIdToken, accessToken, refreshToken, profile, (verifyErr, user, info) => {
-          if (verifyErr) return self.error(verifyErr);
-          if (!user) return self.fail(info);
-          self.success(user, info);
-        });
-      })
-      .catch((validationErr) => self.error(validationErr));
-  });
-};
-
-/**
- * POST form-encoded data to a URL. Works for both http and https.
- * @param {string} url
- * @param {string} body - URL-encoded form body
- * @param {function} cb - (err, parsedJSON)
- */
-function postForm(url, body, cb) {
-  const parsed = new URL(url);
-  const transport = parsed.protocol === 'https:' ? https : http;
-
-  const opts = {
-    method: 'POST',
-    hostname: parsed.hostname,
-    port: parsed.port,
-    path: parsed.pathname,
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Content-Length': Buffer.byteLength(body),
-    },
-  };
-
-  const request = transport.request(opts, (res) => {
-    let data = '';
-    res.on('data', (chunk) => { data += chunk; });
-    res.on('end', () => {
-      try {
-        const json = JSON.parse(data);
-        if (res.statusCode >= 400) {
-          return cb(new Error(`Token endpoint returned ${res.statusCode}: ${data}`));
-        }
-        cb(null, json);
-      } catch (e) {
-        cb(new Error(`Failed to parse token response: ${data}`));
+      if (!rawIdToken) {
+        return self.error(new Error('Token response missing id_token'));
       }
-    });
-  });
 
-  request.on('error', cb);
-  request.write(body);
-  request.end();
-}
+      return validateIdToken(rawIdToken, self._clientID)
+        .then((payload) => {
+          const profile = {
+            id: payload.sub,
+            provider: 'etoro',
+          };
+
+          self._verify(rawIdToken, accessToken, refreshToken, profile, (verifyErr, user, info) => {
+            if (verifyErr) return self.error(verifyErr);
+            if (!user) return self.fail(info);
+            self.success(user, info);
+          });
+        });
+    })
+    .catch((err) => self.error(err));
+};
 
 module.exports = EToroStrategy;

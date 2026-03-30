@@ -25,8 +25,16 @@
     "sso",
     "authentication"
   ],
-  "author": "",
+  "author": "passport-etoro contributors",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicholasgasior/passport-etoro.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nicholasgasior/passport-etoro/issues"
+  },
+  "homepage": "https://github.com/nicholasgasior/passport-etoro#readme",
   "engines": {
     "node": ">=18.0.0"
   },

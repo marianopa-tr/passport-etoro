@@ -78,7 +78,13 @@ EToroStrategy.prototype._redirectToAuthorize = function _redirectToAuthorize(req
     code_challenge_method: 'S256',
   });
 
-  this.redirect(`${AUTHORIZATION_URL}?${params.toString()}`);
+  const self = this;
+  const url = `${AUTHORIZATION_URL}?${params.toString()}`;
+
+  req.session.save((err) => {
+    if (err) return self.error(err);
+    self.redirect(url);
+  });
 };
 
 EToroStrategy.prototype._handleCallback = function _handleCallback(req) {
